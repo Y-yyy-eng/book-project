@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="edu.campus.menu.book.mapper.OrderMapper">
+    <resultMap id="OrderResultMap" type="edu.campus.menu.book.entity.Order">
+        <id property="id" column="id"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="userId" column="user_id"/>
+        <result property="username" column="username"/>
+        <result property="totalAmount" column="total_amount"/>
+        <result property="payAmount" column="pay_amount"/>
+        <result property="status" column="status"/>
+        <result property="receiverName" column="receiver_name"/>
+        <result property="receiverPhone" column="receiver_phone"/>
+        <result property="receiverAddress" column="receiver_address"/>
+        <result property="itemCount" column="item_count"/>
+        <result property="expireTime" column="expire_time"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <resultMap id="OrderItemResultMap" type="edu.campus.menu.book.entity.OrderItem">
+        <id property="id" column="id"/>
+        <result property="orderId" column="order_id"/>
+        <result property="bookId" column="book_id"/>
+        <result property="title" column="title"/>
+        <result property="price" column="price"/>
+        <result property="qty" column="qty"/>
+        <result property="subtotal" column="subtotal"/>
+    </resultMap>
+
+    <sql id="baseColumns">
+        id, order_no, user_id, username, total_amount, pay_amount, status,
+        receiver_name, receiver_phone, receiver_address, item_count, expire_time, create_time, update_time
+    </sql>
+
+    <sql id="queryWhere">
+        <where>
+            <if test="q.status != null and q.status != ''">
+                AND status = #{q.status}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (order_no LIKE CONCAT('%', #{q.keyword}, '%') OR username LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <sql id="userWhere">
+        <where>
+            AND user_id = #{userId}
+            <if test="q.status != null and q.status != ''">
+                AND status = #{q.status}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultMap="OrderResultMap">
+           select <include refid="baseColumns"/> from orders
+           <include refid="queryWhere"/>
+           order by id desc
+           limit #{offset},#{limit}
+    </select>
+
+    <select id="selectByUser" resultMap="OrderResultMap">
+        SELECT <include refid="baseColumns"/> FROM orders
+        <include refid="userWhere"/>
+        ORDER BY id DESC
+        LIMIT #{offset},#{limit}
+    </select>
+
+    <select id="countByUser" resultType="long">
+        SELECT COUNT(*) FROM orders
+        <include refid="userWhere"/>
+    </select>
+
+    <!--超时未支付订单（expire_time 为 NULL 的历史数据不参与，避免误杀）-->
+    <select id="selectExpiredIds" resultType="java.lang.Long">
+        SELECT id FROM orders
+        WHERE status = 'pending' AND expire_time IS NOT NULL AND expire_time &lt; NOW()
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <select id="countPage" resultType="long">
+           select count(*) from orders
+           <include refid="queryWhere"/>
+    </select>
+
+    <select id="selectById" resultMap="OrderResultMap">
+        SELECT <include refid="baseColumns"/> FROM orders WHERE id = #{id}
+    </select>
+
+    <select id="selectItems" resultMap="OrderItemResultMap">
+        SELECT id, order_id, book_id, title, price, qty, subtotal
+        FROM order_item WHERE order_id = #{orderId} ORDER BY id
+    </select>
+
+    <update id="cancel">
+        UPDATE orders SET status = 'cancel', update_time = NOW()
+        WHERE id = #{id} AND status IN ('pending', 'paid')
+    </update>
+
+    <!--超时取消专用：CAS 只允许 pending -> cancel，天然幂等-->
+    <update id="cancelPending">
+        UPDATE orders SET status = 'cancel', update_time = NOW()
+        WHERE id = #{id} AND status = 'pending'
+    </update>
+
+    <insert id="insertOrder" parameterType="edu.campus.menu.book.entity.Order"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO orders
+        (order_no, user_id, username, total_amount, pay_amount, status,
+         receiver_name, receiver_phone, receiver_address, item_count, expire_time, create_time, update_time)
+        VALUES
+            (#{orderNo}, #{userId}, #{username}, #{totalAmount}, #{payAmount}, #{status},
+             #{receiverName}, #{receiverPhone}, #{receiverAddress}, #{itemCount}, #{expireTime}, NOW(), NOW())
+    </insert>
+
+    <insert id="insertItems">
+        INSERT INTO order_item (order_id, book_id, title, price, qty, subtotal)
+        VALUES
+        <foreach collection="items" item="it" separator=",">
+            (#{orderId}, #{it.bookId}, #{it.title}, #{it.price}, #{it.qty}, #{it.subtotal})
+        </foreach>
+    </insert>
+
+
+    <!--订单状态机核心 cas更新 数据库在执行时会加行锁-->
+    <update id="transition">
+        update orders set status=#{to},update_time=now()
+        where id=#{id} and status=#{from}
+    </update>
+</mapper>

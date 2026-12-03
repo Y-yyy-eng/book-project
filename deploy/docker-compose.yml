@@ -1,0 +1,36 @@
+# MySQL 使用宿主机已安装的实例（localhost:3306），不再容器化，避免端口冲突
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: campus-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - ../data/redis:/data
+
+  nacos:
+    image: nacos/nacos-server:v2.4.3
+    container_name: campus-nacos
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+    volumes:
+      - ../data/nacos:/home/nacos/data
+
+  nginx:
+    image: nginx:alpine
+    container_name: campus-nginx
+    ports:
+      - "80:80"
+    volumes:
+      # 前端构建产物先由 npm run build 生成到 Vue/dist
+      - ../Vue/dist:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    extra_hosts:
+      # 让容器内能访问宿主机的网关 8081
+      - "host.docker.internal:host-gateway"

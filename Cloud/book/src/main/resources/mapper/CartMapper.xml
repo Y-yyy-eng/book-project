@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.campus.menu.book.mapper.CartMapper">
+
+    <select id="selectByUser" resultType="edu.campus.menu.book.entity.CartItem">
+        SELECT ci.book_id AS bookId, ci.qty,
+               b.title, b.author, b.cover, b.price, b.stock, b.status
+        FROM cart_item as ci
+        inner join book as b on b.id=ci.book_id
+        where ci.user_id=#{userId}
+        order by ci.update_time desc ,ci.id desc
+    </select>
+
+    <select id="selectQty" resultType="java.lang.Integer">
+        SELECT qty FROM cart_item WHERE user_id = #{userId} AND book_id = #{bookId}
+    </select>
+
+    <!--UPSERT（插入或更新） 扩展语法
+    导致 PRIMARY KEY 或 UNIQUE 索引冲突，就转而执行 UPDATE 操作
+    LEAST()：取参数列表中的最小值-->
+    <insert id="addQty">
+        INSERT INTO cart_item (user_id, book_id, qty, create_time, update_time)
+        VALUES (#{userId}, #{bookId}, LEAST(#{qty}, #{cap}), NOW(), NOW())
+        on duplicate key update
+        qty = LEAST(qty + VALUES(qty), #{cap}),
+        update_time = NOW()
+    </insert>
+
+    <update id="setQty">
+        UPDATE cart_item SET qty = #{qty}, update_time = NOW()
+        WHERE user_id = #{userId} AND book_id = #{bookId}
+    </update>
+
+    <delete id="deleteOne">
+        DELETE FROM cart_item WHERE user_id = #{userId} AND book_id = #{bookId}
+    </delete>
+
+    <delete id="deleteAll">
+        DELETE FROM cart_item WHERE user_id = #{userId}
+    </delete>
+
+    <select id="countItems" resultType="int">
+        SELECT COALESCE(SUM(qty), 0) FROM cart_item WHERE user_id = #{userId}
+    </select>
+</mapper>

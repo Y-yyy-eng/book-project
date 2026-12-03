@@ -1,0 +1,20 @@
+const delay = ms => new Promise(r => setTimeout(r, ms))
+const targets = await (await fetch('http://127.0.0.1:9334/json/list')).json()
+const target = targets.find(t => t.type === 'page')
+const ws = new WebSocket(target.webSocketDebuggerUrl)
+await new Promise((res, rej) => { ws.addEventListener('open', res, {once:true}); ws.addEventListener('error', rej, {once:true}) })
+let seq = 0; const pending = new Map()
+ws.addEventListener('message', e => { const m=JSON.parse(e.data); if(!m.id)return; const p=pending.get(m.id); if(!p)return; pending.delete(m.id); m.error?p.reject(new Error(m.error.message)):p.resolve(m.result) })
+const cmd=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}))})
+const ev=async(expression)=>(await cmd('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true})).result.value
+await cmd('Runtime.enable')
+await ev(`scrollTo(0,0)`)
+await delay(500)
+console.log(await ev(`new Promise(resolve => {
+  const shelf=document.querySelector('.mst-shelf')
+  const log=[]
+  const io=new IntersectionObserver(es => { for (const e of es) log.push({t:Math.round(e.boundingClientRect.top), i:e.isIntersecting, ratio:e.intersectionRatio}) }, {rootMargin:'-132px 0px 0px 0px', threshold:0})
+  io.observe(shelf)
+  setTimeout(()=>{ scrollTo(0, 4392); setTimeout(()=>resolve({log, cls:document.querySelector('header.site-head').className}), 900) }, 300)
+})`))
+ws.close()

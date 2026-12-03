@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.campus.menu.book.mapper.CategoryMapper">
+
+    <resultMap id="CategoryResultMap" type="edu.campus.menu.book.entity.Category">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <sql id="baseColumns">id, name, sort_order, status, create_time, update_time</sql>
+
+    <select id="selectAll" resultMap="CategoryResultMap">
+        SELECT <include refid="baseColumns"/>
+        FROM category
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="selectEnabled" resultMap="CategoryResultMap">
+        SELECT <include refid="baseColumns"/>
+        FROM category
+        WHERE status = 1
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="selectById" resultMap="CategoryResultMap">
+        SELECT <include refid="baseColumns"/>
+        FROM category
+        WHERE id = #{id}
+    </select>
+
+    <select id="countByName" resultType="int">
+        SELECT COUNT(*) FROM category WHERE name = #{name}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <select id="countBooks" resultType="int">
+        SELECT COUNT(*) FROM book WHERE category_id = #{categoryId}
+    </select>
+
+    <insert id="insert" parameterType="edu.campus.menu.book.entity.Category"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO category (name, sort_order, status, create_time, update_time)
+        VALUES (#{name}, #{sortOrder}, #{status}, NOW(), NOW())
+    </insert>
+
+    <update id="update" parameterType="edu.campus.menu.book.entity.Category">
+        UPDATE category
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+            <if test="status != null">status = #{status},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM category WHERE id = #{id}
+    </delete>
+</mapper>

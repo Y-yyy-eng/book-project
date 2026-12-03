@@ -1,0 +1,15 @@
+services:
+  web:
+    build:
+      context: ./Vue
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    image: booksea-web:1.0
+    container_name: booksea-web
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    environment:
+      API_UPSTREAM: ${API_UPSTREAM:-host.docker.internal}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

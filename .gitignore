@@ -1,0 +1,45 @@
+# ===== 依赖 =====
+node_modules/
+**/node_modules/
+
+# ===== 构建产物 =====
+dist/
+**/dist/
+target/
+**/target/
+deploy/portable/
+deploy/portable-src/
+
+# ===== 日志 =====
+*.log
+logs/
+
+# ===== 本地浏览器测试缓存与大体积媒体 =====
+.edge-*/
+*.mp4
+
+# ===== 本地运行时数据（Nacos/Redis 持久化文件）=====
+/data/nacos/
+/data/redis/
+
+# ===== 根目录临时截图与调试文件 =====
+/.home-*.png
+/.new-home-1440.png
+/.ref-frame-*.png
+/.cand*.jpg
+/.bg*.jpg
+/.bridge-3840.jpg
+/.meta1.json
+/.wikimedia*.json
+/.prompt.txt
+
+# ===== 编辑器与系统文件 =====
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# ===== 环境变量与密钥 =====
+.env
+.env.*
+!.env.example
